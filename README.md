@@ -5,7 +5,10 @@ master, with its Archive and Counterexamples, as
 [Literature Links](https://github.com/mathlib-initiative/literature-links) annotations. Each line
 links a work to the declaration or module that cites it, at a commit of Mathlib: a citation of
 `docs/references.bib` in a docstring, such as `[Alon_1999]`, or a cross-reference tag, such as
-`@[stacks 0014]`.
+`@[stacks 0014]`. Every Lean end takes its `type`, `uri` and the commit of Mathlib from
+[`_defaults.json`](_defaults.json), as the
+[spec](https://github.com/mathlib-initiative/literature-links/blob/main/docs/spec.md#folder-defaults)
+says, so a reader of `citations.jsonl` applies that file too.
 
 Every day, the `update` workflow exports them with `export_citations` and commits them, with the
 `lean-toolchain` and `lake-manifest.json` that made them, when they change. To export them

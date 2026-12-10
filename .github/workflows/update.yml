@@ -1,8 +1,8 @@
 name: update
 
-# Every day, exports the citations of Mathlib master and commits them as citations.jsonl, with the
-# lean-toolchain and lake-manifest.json that made them, when they change apart from the commit of
-# Mathlib in each Lean end.
+# Every day, exports the citations of Mathlib master and commits them as citations.jsonl when they
+# change, with the lean-toolchain and lake-manifest.json that made them and _defaults.json, which
+# gives every Lean end its type, uri and Mathlib's commit.
 on:
   schedule:
     - cron: '23 4 * * *'
@@ -28,22 +28,23 @@ jobs:
             > lean-toolchain
           MATHLIB_NO_CACHE_ON_UPDATE=1 lake update
           lake exe cache get Mathlib Archive Counterexamples
-          mathlib=.lake/packages/mathlib
+          mathlib=.lake/packages/mathlib out=$RUNNER_TEMP/citations.jsonl
           lake exe export_citations --repo https://github.com/leanprover-community/mathlib4 \
             --commit "$(git -C $mathlib rev-parse HEAD)" --bib $mathlib/docs/references.bib \
             --bibliography https://leanprover-community.github.io/mathlib4_docs/references.html \
-            --out "$RUNNER_TEMP/citations.jsonl" Mathlib Archive Counterexamples
+            --out "$out" Mathlib Archive Counterexamples
+          # what every Lean end shares goes to _defaults.json
+          jq -c 'del(.object[].type, .object[].uri, .object[].version)' "$out" > citations.jsonl
+          head -1 "$out" | jq '{object: (.object[0] | {type, uri, version})}' > _defaults.json
       - name: Check the annotations
         run: |
           pipx run --spec git+https://github.com/mathlib-initiative/literature-links \
-            literature-links validate "$RUNNER_TEMP/citations.jsonl"
+            literature-links validate --root . citations.jsonl
       - name: Commit when the citations change
         run: |
-          new=$RUNNER_TEMP/citations.jsonl
-          strip() { jq -Sc 'del(.object[].version)' "$1"; }
-          [ -f citations.jsonl ] && cmp -s <(strip citations.jsonl) <(strip "$new") && exit 0
-          cp "$new" citations.jsonl
-          git add citations.jsonl lean-toolchain lake-manifest.json
+          git add citations.jsonl
+          git diff --cached --quiet && exit 0
+          git add _defaults.json lean-toolchain lake-manifest.json
           git -c user.name="github-actions[bot]" \
             -c user.email="41898282+github-actions[bot]@users.noreply.github.com" \
             commit -q -m "Mathlib's citations at mathlib4@$(git -C .lake/packages/mathlib rev-parse --short HEAD)"
