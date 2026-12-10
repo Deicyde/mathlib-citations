@@ -1,0 +1,50 @@
+name: update
+
+# Every day, exports the citations of Mathlib master and commits them as citations.jsonl, with the
+# lean-toolchain and lake-manifest.json that made them, when they change apart from the commit of
+# Mathlib in each Lean end.
+on:
+  schedule:
+    - cron: '23 4 * * *'
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  update:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v7
+      - name: Install elan
+        run: |
+          curl -sSfL https://raw.githubusercontent.com/leanprover/elan/master/elan-init.sh |
+            sh -s -- -y --default-toolchain none --no-modify-path
+          echo "$HOME/.elan/bin" >> "$GITHUB_PATH"
+      - name: Export the citations of Mathlib master
+        run: |
+          curl -sSfL https://raw.githubusercontent.com/leanprover-community/mathlib4/master/lean-toolchain \
+            > lean-toolchain
+          MATHLIB_NO_CACHE_ON_UPDATE=1 lake update
+          lake exe cache get Mathlib Archive Counterexamples
+          mathlib=.lake/packages/mathlib
+          lake exe export_citations --repo https://github.com/leanprover-community/mathlib4 \
+            --commit "$(git -C $mathlib rev-parse HEAD)" --bib $mathlib/docs/references.bib \
+            --bibliography https://leanprover-community.github.io/mathlib4_docs/references.html \
+            --out "$RUNNER_TEMP/citations.jsonl" Mathlib Archive Counterexamples
+      - name: Check the annotations
+        run: |
+          pipx run --spec git+https://github.com/mathlib-initiative/literature-links \
+            literature-links validate "$RUNNER_TEMP/citations.jsonl"
+      - name: Commit when the citations change
+        run: |
+          new=$RUNNER_TEMP/citations.jsonl
+          strip() { jq -Sc 'del(.object[].version)' "$1"; }
+          [ -f citations.jsonl ] && cmp -s <(strip citations.jsonl) <(strip "$new") && exit 0
+          cp "$new" citations.jsonl
+          git add citations.jsonl lean-toolchain lake-manifest.json
+          git -c user.name="github-actions[bot]" \
+            -c user.email="41898282+github-actions[bot]@users.noreply.github.com" \
+            commit -q -m "Mathlib's citations at mathlib4@$(git -C .lake/packages/mathlib rev-parse --short HEAD)"
+          git push -q
