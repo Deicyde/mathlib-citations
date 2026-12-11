@@ -28,14 +28,11 @@ jobs:
             > lean-toolchain
           MATHLIB_NO_CACHE_ON_UPDATE=1 lake update
           lake exe cache get Mathlib Archive Counterexamples
-          mathlib=.lake/packages/mathlib out=$RUNNER_TEMP/citations.jsonl
+          mathlib=.lake/packages/mathlib
           lake exe export_citations --repo https://github.com/leanprover-community/mathlib4 \
             --commit "$(git -C $mathlib rev-parse HEAD)" --bib $mathlib/docs/references.bib \
             --bibliography https://leanprover-community.github.io/mathlib4_docs/references.html \
-            --out "$out" Mathlib Archive Counterexamples
-          # what every Lean end shares goes to _defaults.json
-          jq -c 'del(.object[].type, .object[].uri, .object[].version)' "$out" > citations.jsonl
-          head -1 "$out" | jq '{object: (.object[0] | {type, uri, version})}' > _defaults.json
+            Mathlib Archive Counterexamples
       - name: Check the annotations
         run: |
           pipx run --spec git+https://github.com/mathlib-initiative/literature-links \
