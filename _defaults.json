@@ -1,7 +1,1 @@
-{
-  "object": {
-    "type": "lean",
-    "uri": "https://github.com/leanprover-community/mathlib4",
-    "version": "c023b122913af98d2d33f8f20ace221de3b6688b"
-  }
-}
+{"object":{"type":"lean","uri":"https://github.com/leanprover-community/mathlib4","version":"871701f332a5026610d2548b3c615e97cc427c7e"}}
